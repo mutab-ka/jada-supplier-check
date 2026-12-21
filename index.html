@@ -67,6 +67,18 @@ details.arr[open]>summary{background:var(--gold2)}
 #nav button svg{width:22px;height:22px}
 #nav button.on{color:var(--g)}
 #nav button.on::before{content:"";position:absolute;top:0;width:36px;height:3px;border-radius:0 0 3px 3px;background:var(--gold)}
+/* اللابتوب: نفس الصفحة، بس تتوزع على عرض الشاشة (الجوال ما يتغير) */
+@media (min-width:900px){
+  .w{max-width:1320px;padding:0 24px}
+  .hd .w{display:grid;grid-template-columns:1fr auto;align-items:center;gap:24px;padding-top:14px;padding-bottom:14px}
+  .kpis{margin-top:0;grid-template-columns:repeat(4,120px)}
+  .kpi b{font-size:24px}
+  #arrive{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 16px;align-items:start}
+  #arrive>.msg{grid-column:1/-1}
+  #hist-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:0 16px;align-items:start}
+  #hist-list>.hint,#hist-list>.more{grid-column:1/-1}
+  #nav .in{max-width:520px}
+}
 </style></head><body>
 <header class="hd"><div class="w">
   <div class="brand"><div class="logo">ج</div><div class="tt"><small>جادة الغذاء · المشتريات</small><h1>طلبيات الموردين</h1></div><div class="today" id="today"></div></div>
