@@ -67,12 +67,23 @@ details.arr[open]>summary{background:var(--gold2)}
 #nav button svg{width:22px;height:22px}
 #nav button.on{color:var(--g)}
 #nav button.on::before{content:"";position:absolute;top:0;width:36px;height:3px;border-radius:0 0 3px 3px;background:var(--gold)}
+.kpis{display:block;font-size:15px;font-weight:500;color:#cfe0db;line-height:1.6}
+.kpis b{color:#fff;font-weight:700}
+.kpis .g{color:var(--gold)}
+.kpis .r{color:#ffb4ab;font-weight:700}
+#find{display:block;width:100%;min-height:46px;margin-top:14px;border:1px solid #c9d6d2;border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:16px;padding:8px 14px}
+#find:focus{outline:2px solid var(--g);outline-offset:1px}
+#found .card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:8px;box-shadow:0 1px 3px rgba(15,47,42,.06)}
+#found .top{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px 2px;line-height:1.35}
+#found .when{padding:0 12px 8px;color:var(--mut);font-size:12.5px}
 /* اللابتوب: نفس الصفحة، بس تتوزع على عرض الشاشة (الجوال ما يتغير) */
 @media (min-width:900px){
   .w{max-width:1320px;padding:0 24px}
   .hd .w{display:grid;grid-template-columns:1fr auto;align-items:center;gap:24px;padding-top:14px;padding-bottom:14px}
-  .kpis{margin-top:0;grid-template-columns:repeat(4,120px)}
-  .kpi b{font-size:24px}
+  .kpis{margin-top:0}
+  #find{max-width:560px}
+  #found{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:0 16px;align-items:start}
+  #found>.sec-h,#found>.hint{grid-column:1/-1}
   #arrive{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 16px;align-items:start}
   #arrive>.msg{grid-column:1/-1}
   #hist-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:0 16px;align-items:start}
@@ -85,6 +96,8 @@ details.arr[open]>summary{background:var(--gold2)}
   <div class="kpis" id="kpis"></div>
 </div></header>
 <main class="w">
+  <input id="find" type="search" placeholder="ابحث عن صنف أو مورد…" aria-label="ابحث عن صنف أو مورد" autocomplete="off">
+  <section id="found" hidden></section>
   <section id="arrive"><div class="msg">جاري التحميل…</div></section>
   <section id="hist" hidden><div class="sec-h"><b>الطلبيات</b><small id="hist-at"></small></div><div id="hist-list"></div></section>
 </main>
@@ -118,32 +131,58 @@ function lines(box,o){for(const l of o.lines){const r=el('div','ln');r.append(el
 /* ===== اليوم وبكرة ===== */
 function arrCard(o,tag,cls){
   const d=el('details','card arr'),s=el('summary'),t=el('span','t',o.sup);
-  t.append(el('small','',o.lines.length+' صنف · التوصيل '+dueText(o.due)));
+  const names=o.lines.slice(0,2).map(l=>l.name).join('، '),rest=o.lines.length-2;
+  t.append(el('small','',names+(rest>0?' و'+rest+' غيرها':'')));
   s.append(t);if(tag)s.append(el('span','tag '+cls,tag));d.append(s);d.dataset.k='a'+o.id;
   lines(d,o);return d;
 }
 function section(title,list,tag,cls,secCls,emptyText){
   const s=el('section','sec'+(secCls?' '+secCls:'')),h=el('h2','',title);
-  h.append(el('small','',list.length+' طلبية'));s.append(h);
+  h.append(el('small','',list.length?cnt(list.length):''));s.append(h);
   if(!list.length){if(!emptyText)return null;s.append(el('div','empty',emptyText));return s}
-  for(const o of list)s.append(arrCard(o,typeof tag==='function'?tag(o):tag,cls));
+  for(const o of list)s.append(arrCard(o,typeof tag==='function'?tag(o):tag,typeof cls==='function'?cls(o):cls));
   return s;
 }
+const isDone=o=>o.status==='وصلت';
+const cnt=n=>n===1?'طلبية وحدة':n===2?'طلبيتين':n+(n>=3&&n<=10?' طلبيات':' طلبية');
 function drawArrive(){
   const open=data.orders.filter(o=>o.status==='غير مؤكد'&&isDay(o.due));
   const at=n=>open.filter(o=>dayNum(o.due)===n);
-  const late=at(today-1),now=at(today),tom=at(today+1);
+  const late=at(today-1),left=at(today),tom=at(today+1);
+  const got=data.orders.filter(o=>isDone(o)&&isDay(o.due)&&dayNum(o.due)===today),now=left.concat(got);
   const later=open.filter(o=>dayNum(o.due)>today+1).sort((a,b)=>dayNum(a.due)-dayNum(b.due));
   const k=$('kpis');k.textContent='';
-  const kp=(v,label,cls)=>{const b=el('div','kpi'+(cls?' '+cls:''));b.append(el('b','',v),el('span','',label));k.append(b)};
-  kp(now.length,'اليوم','gold');kp(tom.length,'بكرة');kp(later.length,'الجاية');kp(late.length,'متأخرة',late.length?'red':'');
+  if(now.length)k.append('اليوم ',el('b','g',cnt(now.length)),': وصل ',el('b','',got.length),' وباقي ',el('b','',left.length));
+  else k.append('ما فيه طلبيات توصيلها اليوم');
+  if(late.length)k.append(' · ',el('span','r','متأخرة من أمس '+late.length));
   redraw($('arrive'),()=>{
-    [section('متأخرة؟ (موعدها أمس)',late,'متأخرة؟','late','late'),
-     section('توصيل اليوم',now,'اليوم','today','','ما فيه طلبيات توصيلها اليوم'),
-     section('توصيل بكرة',tom,'بكرة','way','','ما فيه طلبيات توصيلها بكرة'),
+    [section('اليوم',now,o=>isDone(o)?'وصلت':'باقي',o=>isDone(o)?'today':'way','','ما فيه طلبيات توصيلها اليوم'),
+     section('متأخرة من أمس',late,'متأخرة','late','late'),
+     section('بكرة',tom,'بكرة','way','','ما فيه طلبيات توصيلها بكرة'),
      section('الجاية',later,o=>dueText(o.due),'way')
     ].forEach(s=>s&&$('arrive').append(s));
   });
+}
+
+/* ===== البحث: بالصنف أو المورد، الأحدث أول ===== */
+const norm=s=>String(s).toLowerCase().replace(/[\u064b-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const MAXHITS=30;
+function drawFound(){
+  const words=norm($('find').value).split(' ').filter(Boolean),on=words.length>0;
+  $('found').hidden=!on;$('arrive').hidden=on||tab!=='arrive';$('hist').hidden=on||tab!=='hist';
+  if(!on||!data)return;
+  const has=s=>{const n=norm(s);return words.every(w=>n.includes(w))};
+  const hits=[];
+  for(const o of data.orders){const bySup=has(o.sup),l=o.lines.filter(x=>has(x.name));if(bySup||l.length)hits.push({o,l:l.length?l:o.lines})}
+  const box=$('found');box.textContent='';
+  const h=el('div','sec-h');h.append(el('b','','نتيجة البحث'),el('small','',(hits.length?cnt(hits.length):'')+(hits.length>MAXHITS?'، هذي أحدث '+MAXHITS:'')));box.append(h);
+  if(!hits.length){box.append(el('div','hint','ما فيه طلبية بهالاسم'));return}
+  for(const {o,l} of hits.slice(0,MAXHITS)){
+    const done=isDone(o),old=isDay(o.due)&&dayNum(o.due)<today,c=el('div','card'),t=el('div','top');
+    t.append(el('b','',o.sup),el('span','tag '+(done?'today':old?'late':'way'),done?'وصلت':old?'متأخرة':'بالطريق'));
+    c.append(t,el('div','when','انطلبت '+dueText(ymd(new Date(o.ts)))+' · التوصيل '+dueText(o.due)));
+    lines(c,{lines:l});box.append(c);
+  }
 }
 
 /* ===== الطلبيات: كل يوم طلب، تحته الموردين، تحت كل مورد طلبيته ===== */
@@ -190,12 +229,12 @@ function drawHist(){
 function draw(){
   const d=data.now.slice(0,10);today=dayNum(d);
   const t=$('today');t.textContent='';t.append(el('b','',wd(d)),dm(d)+'/'+d.slice(0,4));
-  drawArrive();drawHist();
+  drawArrive();drawHist();drawFound();
   $('upd').textContent='آخر تحديث: '+data.now.slice(11)+' ('+dm(d)+')';
 }
 function showTab(name){
   tab=name;
-  $('arrive').hidden=name!=='arrive';$('hist').hidden=name!=='hist';$('kpis').hidden=name!=='arrive';
+  $('find').value='';drawFound();
   for(const b of $('nav').querySelectorAll('button'))b.classList.toggle('on',b.dataset.tab===name);
   scrollTo(0,0);
 }
@@ -209,6 +248,7 @@ function load(){
     .then(d=>{$('refresh').disabled=false;if(d.error){fail(d.error);return}data=d;draw()})
     .catch(e=>{$('refresh').disabled=false;fail('تعذّر التحميل، تأكد من النت واضغط «تحديث».')});
 }
+$('find').oninput=drawFound;
 $('refresh').onclick=load;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 setInterval(()=>{if(!document.hidden)load()},120000);
